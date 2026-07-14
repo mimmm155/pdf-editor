@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redline — Edit PDF Text (Barbie Edition)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#9B1B62;
+    --paper:#FFF7FB;
+    --graphite:#5C1F41;
+    --amber:#FFC94D;
+    --redline:#E0218A;
+    --border:#F3C6DE;
+    --panel:#FFE9F4;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--panel);color:var(--graphite);font-family:'Quicksand',sans-serif;}
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 24px;background:linear-gradient(120deg, var(--ink) 0%, #D6299B 100%);color:var(--paper);
+    border-bottom:4px solid var(--amber);
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;}
+  .brand h1{font-family:'Fredoka',sans-serif;font-weight:700;font-size:22px;margin:0;letter-spacing:0.2px;}
+  .brand h1 .mark{color:var(--amber);}
+  .brand small{font-family:'Quicksand',sans-serif;font-size:11px;opacity:0.7;letter-spacing:0.4px;text-transform:uppercase;}
+
+  .btn{
+    font-family:'Fredoka',sans-serif;font-weight:600;font-size:13.5px;
+    padding:9px 18px;border-radius:999px;border:1.5px solid transparent;
+    cursor:pointer;transition:transform .08s ease, background .15s ease;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:var(--amber);color:#9B1B62;}
+  .btn-primary:hover{background:#ffd873;}
+  .btn-primary:disabled{background:#d68fb0;color:#ffe6f2;cursor:not-allowed;}
+  .btn-ghost{background:transparent;color:var(--paper);border-color:rgba(250,250,247,0.35);}
+  .btn-ghost:hover{border-color:var(--paper);}
+
+  #toolbar{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:10px 24px;background:var(--paper);border-bottom:1px solid var(--border);
+  }
+  .segmented{display:flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;}
+  .segmented button{
+    font-family:'Fredoka',sans-serif;font-weight:600;font-size:13px;
+    background:var(--paper);color:var(--ink);border:none;padding:8px 18px;cursor:pointer;
+  }
+  .segmented button.active{background:var(--ink);color:var(--paper);}
+  .segmented button:not(:last-child){border-right:1.5px solid var(--ink);}
+
+  .tool-hint{font-family:'Quicksand',sans-serif;font-size:11.5px;color:#a8628a;}
+  .field{display:flex;align-items:center;gap:6px;}
+  .field label{font-family:'Quicksand',sans-serif;font-size:11px;color:#a8628a;}
+  select, .toggle{
+    font-family:'Quicksand',sans-serif;font-size:12.5px;padding:6px 8px;
+    border:1.5px solid var(--border);border-radius:6px;background:var(--paper);color:var(--graphite);
+  }
+  .toggle{cursor:pointer;user-select:none;}
+  .toggle.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  #addControls{display:none;align-items:center;gap:14px;flex-wrap:wrap;}
+  .toolbar-spacer{flex:1;}
+
+  #viewer{flex:1;overflow:auto;padding:32px 0;}
+  #pages{display:flex;flex-direction:column;align-items:center;gap:28px;}
+  .page-wrap{position:relative;box-shadow:0 6px 24px rgba(224,33,138,0.18);background:#fff;}
+  .page-wrap canvas{display:block;}
+  .text-layer{position:absolute;top:0;left:0;right:0;bottom:0;}
+  .text-layer span{
+    position:absolute;white-space:pre;transform-origin:0% 0%;color:transparent;
+    cursor:text;border-radius:1px;
+  }
+  .text-layer span:hover{outline:1px dashed rgba(255,201,77,0.6);}
+  .text-layer span[contenteditable="true"]{
+    outline:2px dashed var(--amber);caret-color:var(--redline);
+  }
+  .added-text{
+    position:absolute;min-width:20px;padding:1px 2px;color:#5C1F41;
+    white-space:pre;cursor:text;outline:1.5px dashed rgba(224,33,138,0.5);border-radius:2px;
+  }
+  .added-text:focus{outline:2px dashed var(--redline);}
+
+  .edit-mini-toolbar{
+    position:absolute;display:flex;gap:4px;z-index:20;
+    background:var(--ink);border-radius:8px;padding:4px;box-shadow:0 4px 12px rgba(155,27,98,0.35);
+  }
+  .edit-mini-toolbar button{
+    width:26px;height:26px;border:none;border-radius:5px;background:transparent;color:var(--paper);
+    font-family:'Fredoka',sans-serif;font-weight:700;font-size:13px;cursor:pointer;
+  }
+  .edit-mini-toolbar button.on{background:var(--amber);color:var(--ink);}
+  .edit-mini-toolbar button.italic-btn{font-style:italic;}
+
+  .empty-state{
+    max-width:520px;margin:80px auto;text-align:center;background:var(--paper);
+    border:2px dashed var(--amber);border-radius:24px;padding:48px 36px;
+    box-shadow:0 10px 30px rgba(224,33,138,0.12);
+  }
+  .empty-state.dragover{border-color:var(--redline);background:#fff0f8;}
+  .empty-state h2{font-family:'Fredoka',sans-serif;font-weight:600;font-size:26px;color:var(--ink);margin:0 0 8px;}
+  .empty-state p{font-size:14px;color:#8a5670;line-height:1.6;margin:0 0 22px;}
+  .empty-state input[type=file]{display:none;}
+
+  #statusbar{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:8px 24px;background:var(--ink);color:rgba(250,250,247,0.85);
+    font-family:'Quicksand',sans-serif;font-size:11.5px;
+  }
+  #statusbar .dot{color:var(--amber);}
+
+  ::selection{background:rgba(255,201,77,0.35);}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <h1>Redline<span class="mark"> ♥</span></h1>
+      <small>PDF text editor</small>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-ghost" id="newFileBtn" style="display:none;">Open a different PDF</button>
+      <button class="btn btn-primary" id="downloadBtn" disabled>Download edited PDF</button>
+    </div>
+  </header>
+
+  <div id="toolbar" style="display:none;">
+    <div class="segmented">
+      <button id="modeEdit" class="active">Edit text</button>
+      <button id="modeAdd">Add text</button>
+    </div>
+    <span class="tool-hint" id="modeHint">Click any existing line of text to edit it in place.</span>
+    <div class="toolbar-spacer"></div>
+    <div id="addControls">
+      <div class="field">
+        <label>Font</label>
+        <select id="fontFamily">
+          <option value="sans">Sans-serif</option>
+          <option value="serif">Serif</option>
+          <option value="mono">Monospace</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Size</label>
+        <select id="fontSize">
+          <option value="10">10</option>
+          <option value="12" selected>12</option>
+          <option value="14">14</option>
+          <option value="18">18</option>
+          <option value="24">24</option>
+          <option value="32">32</option>
+        </select>
+      </div>
+      <div class="toggle" id="boldToggle">B</div>
+      <div class="toggle" id="italicToggle" style="font-style:italic;">I</div>
+    </div>
+  </div>
+
+  <div id="viewer">
+    <div id="emptyState" class="empty-state">
+      <h2>Drop a PDF here</h2>
+      <p>Open a PDF, click any line to edit it, or add new text anywhere on the page. When you're done, download the edited file — nothing is uploaded anywhere, it all happens in your browser.</p>
+      <button class="btn btn-primary" id="pickFileBtn">Choose a PDF file</button>
+      <input type="file" id="fileInput" accept="application/pdf">
+    </div>
+    <div id="pages"></div>
+  </div>
+
+  <div id="statusbar">
+    <div><span class="dot">●</span> <span id="statusText">No file loaded</span></div>
+    <div id="pageNav"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+const SCALE = 1.5;
+const state = {
+  originalBytes: null,
+  fileName: "document.pdf",
+  mode: "edit",
+  pages: [],
+  edits: {},   // key `${pageNum}:${itemIndex}` -> new string
+  added: [],
+  addCounter: 0
+};
+
+const el = {};
+["fileInput","pickFileBtn","newFileBtn","downloadBtn","toolbar","emptyState","pageNav",
+ "modeEdit","modeAdd","modeHint","fontFamily","fontSize","boldToggle","italicToggle",
+ "addControls","viewer","statusText"].forEach(id => el[id] = document.getElementById(id));
+el.pagesContainer = document.getElementById('pages');
+
+el.pickFileBtn.addEventListener('click', () => el.fileInput.click());
+el.newFileBtn.addEventListener('click', () => el.fileInput.click());
+el.fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+['dragover','dragenter'].forEach(evt => el.emptyState.addEventListener(evt, e => { e.preventDefault(); el.emptyState.classList.add('dragover'); }));
+['dragleave','drop'].forEach(evt => el.emptyState.addEventListener(evt, e => { e.preventDefault(); el.emptyState.classList.remove('dragover'); }));
+el.emptyState.addEventListener('drop', e => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && f.type === 'application/pdf') loadFile(f);
+});
+
+el.modeEdit.addEventListener('click', () => setMode('edit'));
+el.modeAdd.addEventListener('click', () => setMode('add'));
+el.boldToggle.addEventListener('click', () => el.boldToggle.classList.toggle('active'));
+el.italicToggle.addEventListener('click', () => el.italicToggle.classList.toggle('active'));
+
+function setMode(mode){
+  state.mode = mode;
+  el.modeEdit.classList.toggle('active', mode === 'edit');
+  el.modeAdd.classList.toggle('active', mode === 'add');
+  el.addControls.style.display = mode === 'add' ? 'flex' : 'none';
+  el.modeHint.textContent = mode === 'edit'
+    ? 'Click any existing line of text to edit it in place.'
+    : 'Click anywhere on the page to drop a new text box.';
+}
+
+async function loadFile(file){
+  state.fileName = file.name.replace(/\.pdf$/i, '') + '-edited.pdf';
+  const buf = await file.arrayBuffer();
+  state.originalBytes = new Uint8Array(buf);
+  state.pages = [];
+  state.edits = {};
+  state.added = [];
+  el.pagesContainer.innerHTML = '';
+
+  el.emptyState.style.display = 'none';
+  el.toolbar.style.display = 'flex';
+  el.newFileBtn.style.display = 'inline-flex';
+  el.downloadBtn.disabled = false;
+  el.statusText.textContent = 'Loading “' + file.name + '”…';
+
+  const pdf = await pdfjsLib.getDocument({ data: state.originalBytes.slice() }).promise;
+  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++){
+    await renderPage(pdf, pageNum);
+  }
+  el.statusText.textContent = file.name + ' · ' + pdf.numPages + ' page' + (pdf.numPages > 1 ? 's' : '');
+}
+
+function genericFamily(styles, fontName){
+  const s = (styles && styles[fontName] && styles[fontName].fontFamily) || '';
+  const low = s.toLowerCase();
+  if (low.includes('monospace') || low.includes('courier')) return 'mono';
+  if (low.includes('serif') && !low.includes('sans')) return 'serif';
+  return 'sans';
+}
+
+function cssFontStack(family){
+  if (family === 'serif') return "'Times New Roman', Georgia, serif";
+  if (family === 'mono') return "'Courier New', monospace";
+  return "'Helvetica Neue', Arial, sans-serif";
+}
+
+// sample background + ink color, and guess boldness, from the rendered canvas
+function sampleRegion(ctx, x, y, w, h){
+  x = Math.max(0, Math.round(x)); y = Math.max(0, Math.round(y));
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  const maxW = ctx.canvas.width - x, maxH = ctx.canvas.height - y;
+  w = Math.min(w, maxW); h = Math.min(h, maxH);
+  if (w <= 0 || h <= 0) return { bg: [1,1,1], ink: [0.07,0.07,0.08], bold: false };
+  let data;
+  try { data = ctx.getImageData(x, y, w, h).data; }
+  catch(e){ return { bg: [1,1,1], ink: [0.07,0.07,0.08], bold: false }; }
+
+  let lightest = [255,255,255], darkest = [0,0,0], lMax = -1, lMin = 999;
+  let darkCount = 0, total = 0;
+  const step = 2;
+  for (let j = 0; j < h; j += step){
+    for (let i = 0; i < w; i += step){
+      const idx = (j * w + i) * 4;
+      const r = data[idx], g = data[idx+1], b = data[idx+2];
+      const lum = 0.299*r + 0.587*g + 0.114*b;
+      total++;
+      if (lum > lMax){ lMax = lum; lightest = [r,g,b]; }
+      if (lum < lMin){ lMin = lum; darkest = [r,g,b]; }
+      if (lum < (lMax + lMin) / 2 - 20) darkCount++;
+    }
+  }
+  const bold = total > 0 && (darkCount / total) > 0.38;
+  return {
+    bg: [lightest[0]/255, lightest[1]/255, lightest[2]/255],
+    ink: [darkest[0]/255, darkest[1]/255, darkest[2]/255],
+    bold
+  };
+}
+
+function toCss(c){ return `rgb(${Math.round(c[0]*255)}, ${Math.round(c[1]*255)}, ${Math.round(c[2]*255)})`; }
+
+// Combine two 2D affine transform matrices [a,b,c,d,e,f], same convention as
+// pdf.js: result maps through m2 first, then m1. Implemented locally so we
+// never depend on pdf.js internal helpers that can change between versions.
+function combineTransforms(m1, m2){
+  return [
+    m1[0]*m2[0] + m1[2]*m2[1],
+    m1[1]*m2[0] + m1[3]*m2[1],
+    m1[0]*m2[2] + m1[2]*m2[3],
+    m1[1]*m2[2] + m1[3]*m2[3],
+    m1[0]*m2[4] + m1[2]*m2[5] + m1[4],
+    m1[1]*m2[4] + m1[3]*m2[5] + m1[5]
+  ];
+}
+
+async function renderPage(pdf, pageNum){
+  const page = await pdf.getPage(pageNum);
+  const viewport = page.getViewport({ scale: SCALE });
+
+  const wrap = document.createElement('div');
+  wrap.className = 'page-wrap';
+  wrap.style.width = viewport.width + 'px';
+  wrap.style.height = viewport.height + 'px';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  wrap.appendChild(canvas);
+
+  const textLayerDiv = document.createElement('div');
+  textLayerDiv.className = 'text-layer';
+  textLayerDiv.style.width = viewport.width + 'px';
+  textLayerDiv.style.height = viewport.height + 'px';
+  wrap.appendChild(textLayerDiv);
+
+  el.pagesContainer.appendChild(wrap);
+
+  const ctx = canvas.getContext('2d');
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  const textContent = await page.getTextContent();
+
+  // Manually position each text run ourselves, using the PDF's own transform
+  // matrices. This avoids depending on pdf.js's internal text-layer renderer,
+  // which changes its requirements across versions.
+  const wrapRect = wrap.getBoundingClientRect();
+  const items = [];
+
+  textContent.items.forEach((item, idx) => {
+    if (!item.str || !item.str.trim() || typeof item.transform === 'undefined') return;
+
+    const tx = combineTransforms(viewport.transform, item.transform);
+    const angle = Math.atan2(tx[1], tx[0]);
+    const fontHeight = Math.hypot(tx[2], tx[3]) || 10;
+    const style = (textContent.styles && textContent.styles[item.fontName]) || {};
+    const ascent = (typeof style.ascent === 'number' && style.ascent > 0) ? style.ascent : 0.8;
+
+    let left, top;
+    if (Math.abs(angle) < 0.001){
+      left = tx[4];
+      top = tx[5] - fontHeight * ascent;
+    } else {
+      left = tx[4] + fontHeight * ascent * Math.sin(angle);
+      top = tx[5] - fontHeight * ascent * Math.cos(angle);
+    }
+    const widthPx = Math.max((item.width || 0) * viewport.scale, fontHeight * 0.4);
+    const heightPx = Math.max((item.height || 0) * viewport.scale, fontHeight * 1.1);
+
+    const span = document.createElement('span');
+    span.textContent = item.str;
+    span.style.left = left + 'px';
+    span.style.top = top + 'px';
+    span.style.width = widthPx + 'px';
+    span.style.height = heightPx + 'px';
+    span.style.fontSize = fontHeight + 'px';
+    span.style.lineHeight = '1';
+    if (Math.abs(angle) > 0.001) span.style.transform = 'rotate(' + angle + 'rad)';
+    textLayerDiv.appendChild(span);
+
+    const r = { left, top, width: widthPx, height: heightPx };
+    const sample = sampleRegion(ctx, r.left - 2, r.top, r.width + 4, r.height);
+    const family = genericFamily(textContent.styles, item.fontName);
+
+    const rec = {
+      span, itemIndex: idx,
+      transform: item.transform, width: item.width, height: item.height,
+      originalStr: item.str, family, bold: sample.bold, italic: false,
+      _initialBold: sample.bold, _initialItalic: false,
+      bgCss: toCss(sample.bg), inkCss: toCss(sample.ink),
+      bgRgb: sample.bg, inkRgb: sample.ink,
+      leftPx: left, topPx: top
+    };
+    items.push(rec);
+
+    span.dataset.pageNum = pageNum;
+    span.dataset.itemIndex = idx;
+    span.setAttribute('contenteditable', 'false');
+    span.style.fontFamily = cssFontStack(family);
+    if (sample.bold) span.style.fontWeight = '700';
+
+    span.addEventListener('click', () => onSpanActivate(rec));
+    span.addEventListener('blur', () => onSpanBlur(rec));
+    span.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); span.blur(); } });
+  });
+
+  wrap.addEventListener('click', e => {
+    if (state.mode !== 'add') return;
+    if (e.target.closest('.text-layer span[contenteditable="true"]')) return;
+    const rect = wrap.getBoundingClientRect();
+    addTextBox(pageNum, viewport, wrap, e.clientX - rect.left, e.clientY - rect.top);
+  });
+
+  state.pages.push({ pageNum, viewport, canvas, wrap, items });
+}
+
+let activeMiniToolbar = null;
+
+function removeMiniToolbar(){
+  if (activeMiniToolbar){ activeMiniToolbar.remove(); activeMiniToolbar = null; }
+}
+
+function onSpanActivate(rec){
+  if (state.mode !== 'edit') return;
+  const span = rec.span;
+  span.setAttribute('contenteditable', 'true');
+  span.style.background = rec.bgCss;
+  span.style.color = rec.inkCss;
+  span.focus();
+  const range = document.createRange();
+  range.selectNodeContents(span);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+
+  removeMiniToolbar();
+  const bar = document.createElement('div');
+  bar.className = 'edit-mini-toolbar';
+  bar.style.left = rec.leftPx + 'px';
+  bar.style.top = (rec.topPx - 34) + 'px';
+
+  const boldBtn = document.createElement('button');
+  boldBtn.textContent = 'B';
+  boldBtn.title = 'Bold';
+  const italicBtn = document.createElement('button');
+  italicBtn.textContent = 'I';
+  italicBtn.title = 'Italic';
+  italicBtn.className = 'italic-btn';
+
+  function refresh(){
+    boldBtn.classList.toggle('on', rec.bold);
+    italicBtn.classList.toggle('on', rec.italic);
+    span.style.fontWeight = rec.bold ? '700' : '400';
+    span.style.fontStyle = rec.italic ? 'italic' : 'normal';
+  }
+  refresh();
+
+  boldBtn.addEventListener('mousedown', e => e.preventDefault());
+  italicBtn.addEventListener('mousedown', e => e.preventDefault());
+  boldBtn.addEventListener('click', () => { rec.bold = !rec.bold; refresh(); });
+  italicBtn.addEventListener('click', () => { rec.italic = !rec.italic; refresh(); });
+
+  bar.appendChild(boldBtn);
+  bar.appendChild(italicBtn);
+  rec.span.parentElement.appendChild(bar);
+  activeMiniToolbar = bar;
+}
+
+function onSpanBlur(rec){
+  const span = rec.span;
+  span.setAttribute('contenteditable', 'false');
+  const newText = span.textContent;
+  const key = rec.span.dataset.pageNum + ':' + rec.itemIndex;
+  const textChanged = newText !== rec.originalStr;
+  const boldChanged = rec.bold !== rec._initialBold;
+  const italicChanged = rec.italic !== rec._initialItalic;
+  if (textChanged || boldChanged || italicChanged){
+    state.edits[key] = newText;
+    span.style.background = rec.bgCss;
+    span.style.color = rec.inkCss;
+  } else {
+    delete state.edits[key];
+    span.style.background = '';
+    span.style.color = 'transparent';
+  }
+  removeMiniToolbar();
+}
+
+function addTextBox(pageNum, viewport, wrap, cx, cy){
+  const family = el.fontFamily.value;
+  const fontSize = parseInt(el.fontSize.value, 10);
+  const bold = el.boldToggle.classList.contains('active');
+  const italic = el.italicToggle.classList.contains('active');
+
+  const div = document.createElement('div');
+  div.className = 'added-text';
+  div.contentEditable = 'true';
+  div.style.left = cx + 'px';
+  div.style.top = (cy - fontSize * 0.75) + 'px';
+  div.style.fontSize = fontSize + 'px';
+  div.style.lineHeight = 1.2;
+  div.style.fontFamily = cssFontStack(family);
+  if (bold) div.style.fontWeight = '700';
+  if (italic) div.style.fontStyle = 'italic';
+  wrap.appendChild(div);
+
+  const [pdfX, pdfY] = viewport.convertToPdfPoint(cx, cy);
+  const record = { id: 'add' + (state.addCounter++), pageNum, x: pdfX, y: pdfY, fontSize, family, bold, italic, text: '' };
+  state.added.push(record);
+
+  div.addEventListener('input', () => { record.text = div.textContent; });
+  div.addEventListener('blur', () => {
+    if (!div.textContent.trim()){ div.remove(); state.added = state.added.filter(r => r.id !== record.id); }
+  });
+  div.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); div.blur(); } });
+
+  setTimeout(() => div.focus(), 0);
+}
+
+el.downloadBtn.addEventListener('click', async () => {
+  if (!state.originalBytes) return;
+  el.downloadBtn.disabled = true;
+  el.downloadBtn.textContent = 'Building your PDF…';
+  try { await buildAndDownload(); }
+  catch (err){ console.error(err); alert('Something went wrong creating the PDF: ' + err.message); }
+  finally { el.downloadBtn.disabled = false; el.downloadBtn.textContent = 'Download edited PDF'; }
+});
+
+function stdFontName(family, bold, italic){
+  if (family === 'serif') return bold && italic ? 'TimesRomanBoldItalic' : bold ? 'TimesRomanBold' : italic ? 'TimesRomanItalic' : 'TimesRoman';
+  if (family === 'mono') return bold && italic ? 'CourierBoldOblique' : bold ? 'CourierBold' : italic ? 'CourierOblique' : 'Courier';
+  return bold && italic ? 'HelveticaBoldOblique' : bold ? 'HelveticaBold' : italic ? 'HelveticaOblique' : 'Helvetica';
+}
+
+async function buildAndDownload(){
+  const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+  const pdfDoc = await PDFDocument.load(state.originalBytes.slice());
+  const pdfPages = pdfDoc.getPages();
+
+  const fontCache = {};
+  async function getFont(family, bold, italic){
+    const key = stdFontName(family, bold, italic);
+    if (fontCache[key]) return fontCache[key];
+    const map = {
+      Helvetica: StandardFonts.Helvetica, HelveticaBold: StandardFonts.HelveticaBold,
+      HelveticaOblique: StandardFonts.HelveticaOblique, HelveticaBoldOblique: StandardFonts.HelveticaBoldOblique,
+      TimesRoman: StandardFonts.TimesRoman, TimesRomanBold: StandardFonts.TimesRomanBold,
+      TimesRomanItalic: StandardFonts.TimesRomanItalic, TimesRomanBoldItalic: StandardFonts.TimesRomanBoldItalic,
+      Courier: StandardFonts.Courier, CourierBold: StandardFonts.CourierBold,
+      CourierOblique: StandardFonts.CourierOblique, CourierBoldOblique: StandardFonts.CourierBoldOblique
+    };
+    const f = await pdfDoc.embedFont(map[key]);
+    fontCache[key] = f;
+    return f;
+  }
+
+  for (const page of state.pages){
+    const pdfPage = pdfPages[page.pageNum - 1];
+    if (!pdfPage) continue;
+    for (const item of page.items){
+      const key = page.pageNum + ':' + item.itemIndex;
+      if (!(key in state.edits)) continue;
+      const newText = state.edits[key];
+      const [a, b, c, d, e, f] = item.transform;
+      const fontSize = Math.hypot(c, d) || Math.hypot(a, b) || 12;
+      const angle = Math.atan2(b, a);
+      const width = item.width || (newText.length * fontSize * 0.55);
+      const height = item.height || fontSize * 1.15;
+      const font = await getFont(item.family, item.bold, item.italic);
+
+      pdfPage.drawRectangle({
+        x: e - 1, y: f - height * 0.24, width: width + 2, height: height * 1.08,
+        color: rgb(item.bgRgb[0], item.bgRgb[1], item.bgRgb[2]),
+        rotate: degrees(angle * 180 / Math.PI)
+      });
+      pdfPage.drawText(newText, {
+        x: e, y: f, size: fontSize, font,
+        color: rgb(item.inkRgb[0], item.inkRgb[1], item.inkRgb[2]),
+        rotate: degrees(angle * 180 / Math.PI)
+      });
+    }
+  }
+
+  for (const rec of state.added){
+    if (!rec.text || !rec.text.trim()) continue;
+    const pdfPage = pdfPages[rec.pageNum - 1];
+    if (!pdfPage) continue;
+    const font = await getFont(rec.family, rec.bold, rec.italic);
+    pdfPage.drawText(rec.text, {
+      x: rec.x, y: rec.y - rec.fontSize * 0.15, size: rec.fontSize, font,
+      color: rgb(0.07, 0.07, 0.08)
+    });
+  }
+
+  const outBytes = await pdfDoc.save();
+  const blob = new Blob([outBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = state.fileName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+</script>
+</body>
+</html>
